@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOJIVIP OTP</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg,#fce4ec,#e8ddff,#dff3ff);
+  font-family: Arial,sans-serif;
+  color: #674d86;
+}
+.card {
+  width: 92%;
+  max-width: 420px;
+  background: white;
+  padding: 28px;
+  border-radius: 28px;
+  box-shadow: 0 12px 40px #8564ad30;
+  text-align: center;
+}
+.logo { font-size: 48px; }
+h1 { letter-spacing: 3px; }
+.netflix {
+  background: #171717;
+  color: #e50914;
+  padding: 20px;
+  border-radius: 18px;
+  font-size: 28px;
+  font-weight: bold;
+  letter-spacing: 3px;
+}
+input, select, button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  border-radius: 13px;
+  font-size: 16px;
+  border: 1px solid #ded1ed;
+}
+button {
+  background: #ac87d9;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+button:disabled { opacity: .45; }
+#otp {
+  font-size: 38px;
+  letter-spacing: 8px;
+  font-weight: bold;
+  margin: 24px 0 10px;
+}
+progress {
+  width: 100%;
+  accent-color: #ac87d9;
+}
+small { color: #967fae; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">🐰</div>
+  <h1>MOJIVIP OTP</h1>
+  <p>ระบบทดลองรับรหัสยืนยันตัวตน</p>
+
+  <div class="netflix">NETFLIX</div>
+
+  <select id="type">
+    <option value="4">รหัสเข้าสู่ระบบ 4 หลัก</option>
+    <option value="6">รหัสยืนยัน 6 หลัก</option>
+  </select>
+
+  <button onclick="generate()">รับรหัสทดลอง</button>
+
+  <div id="otp">••••</div>
+  <p id="timer">รอรับรหัส</p>
+  <progress id="bar" max="30" value="0"></progress>
+
+  <button id="copy" onclick="copyCode()" disabled>
+    คัดลอกรหัส
+  </button>
+
+  <p id="status"></p>
+  <small>รหัสจำลอง ไม่สามารถใช้เข้าสู่ Netflix ได้</small>
+  <p>♡ Thank you for choosing MOJIVIP ♡</p>
+</div>
+
+<script>
+let code = "";
+let interval;
+let expires = 0;
+
+function generate() {
+  clearInterval(interval);
+  const digits = Number(document.getElementById("type").value);
+
+  code = Array.from(
+    crypto.getRandomValues(new Uint32Array(digits)),
+    n => n % 10
+  ).join("");
+
+  expires = Date.now() + 30000;
+  document.getElementById("otp").textContent = code;
+  document.getElementById("copy").disabled = false;
+  document.getElementById("status").textContent = "";
+
+  updateTimer();
+  interval = setInterval(updateTimer, 200);
+}
+
+function updateTimer() {
+  const seconds = Math.max(
+    0, Math.ceil((expires - Date.now()) / 1000)
+  );
+
+  document.getElementById("timer").textContent =
+    "หมดอายุใน " + seconds + " วินาที";
+
+  document.getElementById("bar").value = seconds;
+
+  if (seconds === 0) {
+    clearInterval(interval);
+    code = "";
+    document.getElementById("otp").textContent = "หมดอายุ";
+    document.getElementById("copy").disabled = true;
+  }
+}
+
+async function copyCode() {
+  if (!code || Date.now() >= expires) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    document.getElementById("status").textContent =
+      "คัดลอกรหัสเรียบร้อยแล้ว ✓";
+  } catch {
+    document.getElementById("status").textContent =
+      "กรุณาคัดลอกตัวเลขด้วยตนเอง";
+  }
+}
+</script>
+</body>
+</html>
