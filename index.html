@@ -1,36 +1,187 @@
 
+<!DOCTYPE html>
+<html lang="th">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MOJIVIP</title>
+<title>MOJIVIP MEMBER</title>
 <style>
+* {box-sizing:border-box}
 body {
-background: linear-gradient(135deg,#fce4ec,#e8ddff);
-font-family: Arial,sans-serif;
-text-align: center;
-color: #7956a2;
-padding: 30px;
+  margin:0;
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#fce4ec,#e9ddff,#dff3ff);
+  color:#7956a2;
 }
 .card {
-background: white;
-max-width: 400px;
-margin: auto;
-padding: 25px;
-border-radius: 25px;
+  background:white;
+  width:92%;
+  max-width:420px;
+  padding:28px;
+  border-radius:28px;
+  text-align:center;
+  box-shadow:0 15px 40px #7956a225;
 }
-input, button {
-box-sizing: border-box;
-width: 100%;
-padding: 14px;
-margin: 8px 0;
-border-radius: 12px;
-border: 1px solid #ddd;
+.logo {font-size:48px}
+input,button {
+  width:100%;
+  padding:14px;
+  margin:7px 0;
+  border-radius:13px;
+  border:1px solid #ded1ed;
+  font-size:16px;
 }
+button {
+  background:#a783d4;
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+.secondary {
+  background:#f1e8ff;
+  color:#7956a2;
+}
+small {color:#8b779e}
+#status {overflow-wrap:anywhere}
+[hidden] {display:none!important}
 </style>
+</head>
+<body>
 <div class="card">
-<h1>🐰 MOJIVIP</h1>
-<p>ระบบสมาชิกของร้าน</p>
-<label for="email">อีเมลสมาชิก</label>
-<input id="email" type="email"
-placeholder="กรอก Gmail หรือ Hotmail">
-<p>ระบบสมาชิกอยู่ระหว่างการตั้งค่า</p>
+  <div class="logo">🐰</div>
+  <h1>MOJIVIP</h1>
+  <p>ระบบสมาชิกของร้าน</p>
+
+  <div id="form">
+    <input id="email" type="email"
+      placeholder="Gmail หรือ Hotmail"
+      autocomplete="email">
+    <input id="password" type="password"
+      placeholder="รหัสผ่านสมาชิกของร้าน"
+      autocomplete="current-password">
+    <button id="login">เข้าสู่ระบบ</button>
+    <button id="register" class="secondary">
+      สมัครสมาชิก
+    </button>
+    <button id="reset" class="secondary">
+      ลืมรหัสผ่าน
+    </button>
+  </div>
+
+  <div id="member" hidden>
+    <p id="account"></p>
+    <p id="verified"></p>
+    <button id="verify">ส่งอีเมลยืนยัน</button>
+    <button id="refresh" class="secondary">
+      ตรวจสอบสถานะการยืนยัน
+    </button>
+    <button id="logout" class="secondary">
+      ออกจากระบบ
+    </button>
+  </div>
+
+  <p id="status"></p>
+  <small>♡ MOJIVIP SERVICE ♡</small>
 </div>
+
+<script type="module">
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  onAuthStateChanged,
+  signOut,
+  reload
+} from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD3jyo7xjWRXa3u9c8IQJoWLHZ8Q5Zvz0c",
+  authDomain: "mojivip-otp.firebaseapp.com",
+  projectId: "mojivip-otp"
+};
+
+const $ = id => document.getElementById(id);
+const auth = getAuth(initializeApp(firebaseConfig));
+auth.languageCode = "th";
+
+const email = () => $("email").value.trim();
+const password = () => $("password").value;
+const status = msg => $("status").textContent = msg;
+
+function action(id, fn) {
+  $(id).onclick = async () => {
+    $(id).disabled = true;
+    status("");
+    try {
+      await fn();
+    } catch(e) {
+      status("ดำเนินการไม่สำเร็จ: " + e.code);
+    } finally {
+      $(id).disabled = false;
+    }
+  };
+}
+
+function display(user) {
+  $("form").hidden = !!user;
+  $("member").hidden = !user;
+  $("account").textContent = user?.email || "";
+  $("verified").textContent = user?.emailVerified
+    ? "ยืนยันอีเมลแล้ว ✓"
+    : "กรุณายืนยันอีเมล";
+  $("verify").hidden = !!user?.emailVerified;
+}
+
+action("register", async () => {
+  if (password().length < 8) {
+    status("กรุณาตั้งรหัสผ่านอย่างน้อย 8 ตัว");
+    return;
+  }
+  const result = await createUserWithEmailAndPassword(
+    auth,email(),password()
+  );
+  await sendEmailVerification(result.user);
+  status("ส่งอีเมลยืนยันแล้ว");
+});
+
+action("login", async () => {
+  await signInWithEmailAndPassword(
+    auth,email(),password()
+  );
+  $("password").value = "";
+  status("เข้าสู่ระบบสำเร็จ");
+});
+
+action("reset", async () => {
+  await sendPasswordResetEmail(auth,email());
+  status("กรุณาตรวจสอบอีเมลสำหรับรีเซ็ตรหัสผ่าน");
+});
+
+action("verify", async () => {
+  await sendEmailVerification(auth.currentUser);
+  status("ส่งอีเมลยืนยันแล้ว");
+});
+
+action("refresh", async () => {
+  await reload(auth.currentUser);
+  display(auth.currentUser);
+});
+
+action("logout", async () => {
+  await signOut(auth);
+  status("ออกจากระบบแล้ว");
+});
+
+onAuthStateChanged(auth,display);
+</script>
+</body>
+</html>
