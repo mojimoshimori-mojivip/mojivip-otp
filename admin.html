@@ -1,0 +1,201 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOJIVIP ADMIN</title>
+<style>
+*{box-sizing:border-box}
+body{
+  font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#fce4ec,#e8ddff);
+  color:#7956a2;
+  padding:20px;
+}
+.card{
+  background:white;
+  max-width:650px;
+  margin:30px auto;
+  padding:28px;
+  border-radius:25px;
+  box-shadow:0 10px 30px #7956a220;
+}
+h1{text-align:center}
+input,select,button{
+  width:100%;
+  padding:14px;
+  margin:8px 0;
+  border:1px solid #ded1ed;
+  border-radius:12px;
+  font-size:16px;
+}
+button{
+  background:#a783d4;
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+.member{
+  background:#f5efff;
+  padding:15px;
+  border-radius:12px;
+  margin:10px 0;
+  overflow-wrap:anywhere;
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🐰 MOJIVIP ADMIN</h1>
+<p id="status">กำลังตรวจสอบสิทธิ์...</p>
+
+<div id="panel" hidden>
+<h3>จัดการสมาชิก</h3>
+
+<label>User UID ของสมาชิก</label>
+<input id="uid" placeholder="User UID">
+
+<label>อีเมลสมาชิก</label>
+<input id="email" type="email"
+placeholder="Gmail หรือ Hotmail">
+
+<label>วันหมดอายุ</label>
+<input id="expiry" type="date">
+
+<label>สถานะสมาชิก</label>
+<select id="active">
+<option value="true">เปิดใช้งาน</option>
+<option value="false">ระงับสิทธิ์</option>
+</select>
+
+<button id="save">บันทึกข้อมูลสมาชิก</button>
+<button id="refresh">รีเฟรชรายชื่อ</button>
+
+<h3>รายชื่อสมาชิก</h3>
+<div id="list"></div>
+</div>
+
+<button onclick="location.href='./index.html'">
+กลับหน้าสมาชิก
+</button>
+</div>
+
+<script type="module">
+import {initializeApp} from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+import {getAuth,onAuthStateChanged}
+from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
+getFirestore,doc,getDoc,getDocs,
+setDoc,collection
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyD3jyo7xjWRXa3u9c8IQJoWLHZ8Q5Zvz0c",
+ authDomain:"mojivip-otp.firebaseapp.com",
+ projectId:"mojivip-otp"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+const $=id=>document.getElementById(id);
+
+function message(text){
+ $("status").textContent=text;
+}
+
+async function loadUsers(){
+ const result=await getDocs(collection(db,"users"));
+ $("list").replaceChildren();
+
+ result.forEach(item=>{
+  const d=item.data();
+  const box=document.createElement("div");
+  box.className="member";
+  box.textContent=
+   (d.email||"ไม่ระบุอีเมล")+
+   " | "+(d.role||"member")+
+   " | "+(d.active?"เปิดใช้งาน":"ระงับสิทธิ์")+
+   " | หมดอายุ: "+(d.expiry||"ไม่กำหนด");
+  $("list").appendChild(box);
+ });
+}
+
+onAuthStateChanged(auth,async user=>{
+ $("panel").hidden=true;
+ if(!user){
+  message("กรุณาเข้าสู่ระบบก่อน");
+  return;
+ }
+ try{
+  await user.getIdToken(true);
+  const snap=await getDoc(
+   doc(db,"users",user.uid)
+  );
+  const data=snap.data();
+
+  if(!user.emailVerified ||
+     data?.role!=="admin" ||
+     data?.active!==true){
+   message("คุณไม่มีสิทธิ์เข้าถึงหน้า Admin");
+   return;
+  }
+
+  message("เข้าสู่ระบบ Admin สำเร็จ");
+  $("panel").hidden=false;
+  await loadUsers();
+
+ }catch(e){
+  message("เกิดข้อผิดพลาด: "+e.code);
+ }
+});
+
+$("save").onclick=async()=>{
+ const uid=$("uid").value.trim();
+ const email=$("email").value.trim();
+ const expiry=$("expiry").value;
+
+ if(!uid || uid.includes("/") ||
+    !email || !$("email").checkValidity() ||
+    !expiry){
+  message("กรุณากรอกข้อมูลให้ครบถ้วน");
+  return;
+ }
+
+ try{
+  const ref=doc(db,"users",uid);
+  const old=await getDoc(ref);
+
+  if(uid===auth.currentUser?.uid ||
+     old.data()?.role==="admin"){
+   message("ไม่สามารถแก้ไขบัญชี Admin ผ่านหน้านี้");
+   return;
+  }
+
+  await setDoc(ref,{
+   email:email,
+   role:"member",
+   active:$("active").value==="true",
+   expiry:expiry
+  },{merge:true});
+
+  message("บันทึกข้อมูลเรียบร้อยแล้ว");
+  await loadUsers();
+
+ }catch(e){
+  message("บันทึกไม่สำเร็จ: "+e.code);
+ }
+};
+
+$("refresh").onclick=async()=>{
+ try{await loadUsers();}
+ catch(e){message("เกิดข้อผิดพลาด: "+e.code);}
+};
+</script>
+</body>
+</html>
